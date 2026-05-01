@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}today — newstrading{% endblock %}
+{% block main_class %}max-w-7xl mx-auto{% endblock %}
+{% block content %}
+<div class="flex items-start justify-between gap-4 mb-5 flex-wrap">
+  <div>
+    <h2 class="text-xl font-semibold tracking-tight">{{ digest_date or "no digest yet" }}</h2>
+    {% if last_run %}<div class="text-xs text-zinc-500 mt-0.5">last run: {{ last_run }}</div>{% endif %}
+  </div>
+  <div class="flex items-center gap-2">
+    <button hx-post="/runs/start"
+            hx-target="#run-status"
+            hx-swap="innerHTML"
+            hx-indicator="#market-run-indicator"
+            hx-disabled-elt="this"
+            class="bg-emerald-700 hover:bg-emerald-600 disabled:hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white px-3 py-1.5 text-sm rounded">
+      Run market data
+    </button>
+    <button hx-post="/runs/gemini"
+            hx-target="#run-status"
+            hx-swap="innerHTML"
+            hx-indicator="#gemini-run-indicator"
+            hx-disabled-elt="this"
+            class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 disabled:hover:bg-zinc-800 disabled:opacity-60 disabled:cursor-not-allowed text-white px-3 py-1.5 text-sm rounded">
+      Run Gemini analysis
+    </button>
+  </div>
+</div>
+
+<div class="text-xs text-zinc-500 mb-4 min-h-[1rem]">
+  <span id="run-status"></span>
+  <span id="market-run-indicator" class="htmx-indicator">
+    <span class="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse mr-1 align-middle"></span>
+    Running market data...
+  </span>
+  <span id="gemini-run-indicator" class="htmx-indicator">
+    <span class="inline-block h-2 w-2 rounded-full bg-sky-400 animate-pulse mr-1 align-middle"></span>
+    Running Gemini analysis...
+  </span>
+</div>
+
+{% if portfolio and portfolio.ticker_count %}
+<section class="mb-5 grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+  <div class="border border-zinc-800 rounded p-3 bg-zinc-900/40">
+    <div class="text-[10px] uppercase tracking-wider text-zinc-500">Tickers</div>
+    <div class="text-xl mt-1">{{ portfolio.ticker_count }}</div>
+    <div class="text-xs text-zinc-500 mt-0.5">{{ portfolio.position_count }} with positions</div>
+  </div>
+  <div class="border border-zinc-800 rounded p-3 bg-zinc-900/40">
+    <div class="text-[10px] uppercase tracking-wider text-zinc-500">Total value</div>
+    {% if portfolio.total_value_by_ccy %}
+      {% for ccy, val in portfolio.total_value_by_ccy.items() %}
+        <div class="text-base mt-1">{{ "%s %s" | format("{:,.2f}".format(val), ccy or "") }}</div>
+      {% endfor %}
+    {% else %}
+      <div class="text-zinc-500 mt-1">—</div>
+    {% endif %}
+  </div>
+  <div class="border border-zinc-800 rounded p-3 bg-zinc-900/40">
+    <div class="text-[10px] uppercase tracking-wider text-zinc-500">Total P/L</div>
+    {% if portfolio.total_pnl_by_ccy %}
+      {% set pct_map = portfolio.pnl_pct_by_ccy() %}
+      {% for ccy, val in portfolio.total_pnl_by_ccy.items() %}
+        <div class="text-base mt-1 {% if val > 0 %}text-emerald-400{% elif val < 0 %}text-rose-400{% else %}text-zinc-300{% endif %}">
+          {{ "{:+,.2f}".format(val) }} {{ ccy }}
+          {% if pct_map.get(ccy) is not none %}
+            <span class="text-xs text-zinc-500">({{ "{:+.2f}%".format(pct_map[ccy]) }})</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="text-zinc-500 mt-1">—</div>
+    {% endif %}
+  </div>
+  <div class="border border-zinc-800 rounded p-3 bg-zinc-900/40">
+    <div class="text-[10px] uppercase tracking-wider text-zinc-500">Movers</div>
+    <div class="text-base mt-1">
+      <span class="text-emerald-400">▲ {{ portfolio.movers_up }}</span>
+      <span class="text-zinc-600 mx-1">·</span>
+      <span class="text-rose-400">▼ {{ portfolio.movers_down }}</span>
+    </div>
+    <div class="text-xs text-zinc-500 mt-0.5 truncate">
+      {% if portfolio.top_gainer %}top: <a class="text-emerald-400 hover:underline" href="#{{ ('t-' ~ portfolio.top_gainer.ticker) | replace('.', '-') }}">{{ portfolio.top_gainer.ticker }}</a> {{ portfolio.top_gainer.move_pct }}{% endif %}
+    </div>
+  </div>
+  <div class="border border-zinc-800 rounded p-3 bg-zinc-900/40">
+    <div class="text-[10px] uppercase tracking-wider text-zinc-500">Highlights</div>
+    <div class="text-xs mt-1 space-y-0.5">
+      <div><span class="text-zinc-300">📰 {{ portfolio.news_count }}</span> material news</div>
+      <div><span class="text-zinc-300">🏦 {{ portfolio.analyst_count }}</span> analyst</div>
+      <div><span class="text-zinc-300">📅 {{ portfolio.upcoming_earnings_count }}</span> upcoming · <span class="{% if portfolio.error_count %}text-rose-400{% else %}text-zinc-500{% endif %}">⚠ {{ portfolio.error_count }}</span></div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if market_groups %}
+{% for group in market_groups %}
+<section class="mb-6" data-market="{{ group.key }}">
+  <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
+    <div class="flex items-baseline gap-3">
+      <h3 class="text-sm font-semibold tracking-wider uppercase text-zinc-300">{{ group.label }}</h3>
+      <span class="text-xs text-zinc-500">{{ group.summary.ticker_count }} ticker{{ '' if group.summary.ticker_count == 1 else 's' }}</span>
+      {% if group.summary.total_value_by_ccy %}
+        {% for ccy, val in group.summary.total_value_by_ccy.items() %}
+          <span class="text-xs text-zinc-500">· {{ "{:,.0f}".format(val) }} {{ ccy }}</span>
+        {% endfor %}
+      {% endif %}
+      {% if group.summary.total_pnl_by_ccy %}
+        {% set pct_map = group.summary.pnl_pct_by_ccy() %}
+        {% for ccy, val in group.summary.total_pnl_by_ccy.items() %}
+          <span class="text-xs {% if val > 0 %}text-emerald-400{% elif val < 0 %}text-rose-400{% else %}text-zinc-400{% endif %}">
+            · {{ "{:+,.0f}".format(val) }} {{ ccy }}{% if pct_map.get(ccy) is not none %} ({{ "{:+.2f}%".format(pct_map[ccy]) }}){% endif %}
+          </span>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div class="flex items-center gap-2">
+      <input type="search"
+             placeholder="filter ticker…"
+             data-table-filter="market-table-{{ group.key | lower }}"
+             class="bg-zinc-900 border border-zinc-800 focus:border-zinc-600 outline-none text-xs px-2 py-1 rounded w-36" />
+    </div>
+  </div>
+  {% with rows=group.rows, table_id="market-table-" ~ (group.key | lower) %}
+    {% include "_digest_table.html" %}
+  {% endwith %}
+</section>
+{% endfor %}
+{% endif %}
+
+{% if not digest_rows %}
+<div class="border border-dashed border-zinc-800 rounded p-8 text-center text-zinc-500 mt-4">
+  <div class="text-2xl mb-2">📰</div>
+  <div class="text-sm">No digest available yet.</div>
+  <div class="text-xs mt-1">Click <span class="text-emerald-400">Run market data</span> above to fetch quotes and earnings, then <span class="text-sky-400">Run Gemini analysis</span> for news.</div>
+</div>
+{% elif digest_date %}
+<div class="text-xs text-zinc-500 mt-3">
+  Full narrative: <a class="text-zinc-300 hover:text-emerald-400 underline" href="/digests/{{ digest_date }}">open digest →</a>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  function sortTable(table, key, type, dir) {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr[data-ticker]'));
+    const headers = Array.from(table.querySelectorAll('th[data-sort-key]'));
+    const colIndex = headers.findIndex(h => h.dataset.sortKey === key);
+    if (colIndex < 0) return;
+    const mult = dir === 'desc' ? -1 : 1;
+    rows.sort((a, b) => {
+      const av = (a.children[colIndex] && a.children[colIndex].dataset.sortValue) || '';
+      const bv = (b.children[colIndex] && b.children[colIndex].dataset.sortValue) || '';
+      if (type === 'number') {
+        const an = av === '' ? -Infinity : parseFloat(av);
+        const bn = bv === '' ? -Infinity : parseFloat(bv);
+        if (an === bn) return 0;
+        return an < bn ? -1 * mult : 1 * mult;
+      }
+      return av.localeCompare(bv) * mult;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+    headers.forEach(h => {
+      const arrow = h.querySelector('.sort-arrow');
+      if (!arrow) return;
+      if (h.dataset.sortKey === key) {
+        arrow.textContent = dir === 'desc' ? '▼' : '▲';
+        arrow.classList.remove('text-zinc-600');
+        arrow.classList.add('text-zinc-300');
+      } else {
+        arrow.textContent = '';
+        arrow.classList.add('text-zinc-600');
+        arrow.classList.remove('text-zinc-300');
+      }
+    });
+  }
+
+  function attachSort(table) {
+    const headers = table.querySelectorAll('th[data-sort-key]');
+    const state = { key: null, dir: 'asc' };
+    headers.forEach(h => {
+      h.addEventListener('click', () => {
+        const key = h.dataset.sortKey;
+        const type = h.dataset.sortType || 'string';
+        if (state.key === key) {
+          state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.key = key;
+          // numeric columns default to descending (most interesting first).
+          state.dir = type === 'number' ? 'desc' : 'asc';
+        }
+        sortTable(table, state.key, type, state.dir);
+      });
+    });
+  }
+
+  function attachFilter(input) {
+    const table = document.getElementById(input.dataset.tableFilter);
+    if (!table) return;
+    const tbody = table.tBodies[0];
+    const emptyRow = table.querySelector('tr.empty-row');
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visible = 0;
+      tbody.querySelectorAll('tr[data-ticker]').forEach(r => {
+        const match = !q || r.dataset.ticker.includes(q);
+        r.classList.toggle('hidden', !match);
+        if (match) visible++;
+      });
+      if (emptyRow) emptyRow.classList.toggle('hidden', visible !== 0);
+    });
+  }
+
+  document.querySelectorAll('table[data-sortable="true"]').forEach(attachSort);
+  document.querySelectorAll('input[data-table-filter]').forEach(attachFilter);
+})();
+</script>
+{% endblock %}
+

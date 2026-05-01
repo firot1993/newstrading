@@ -1,0 +1,121 @@
+{# Reusable digest summary table.
+   Context vars:
+     rows      — list[DigestSummaryRow]
+     table_id  — unique id for the table (used by sort/filter JS)
+     show_jump — whether to render in-page jump anchors (defaults true)
+#}
+{% set show_jump = show_jump if show_jump is defined else true %}
+{% if rows %}
+<div class="overflow-x-auto border border-zinc-800 rounded">
+  <table id="{{ table_id }}"
+         data-testid="digest-summary-table"
+         data-sortable="true"
+         class="min-w-full text-sm tabular-nums">
+    <thead class="bg-zinc-900/80 backdrop-blur text-zinc-400 sticky top-0 z-10">
+      <tr class="text-left text-[11px] uppercase tracking-wider select-none">
+        <th class="p-2 font-normal cursor-pointer hover:text-zinc-100" data-sort-key="ticker" data-sort-type="string">
+          Ticker <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-right cursor-pointer hover:text-zinc-100" data-sort-key="position" data-sort-type="number">
+          Position <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-right cursor-pointer hover:text-zinc-100" data-sort-key="value" data-sort-type="number">
+          Total value <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-right cursor-pointer hover:text-zinc-100" data-sort-key="pnl" data-sort-type="number">
+          P/L <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-right cursor-pointer hover:text-zinc-100" data-sort-key="move" data-sort-type="number">
+          Quote <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal cursor-pointer hover:text-zinc-100" data-sort-key="earnings" data-sort-type="string">
+          Earnings <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-center cursor-pointer hover:text-zinc-100" data-sort-key="news" data-sort-type="number">
+          News <span class="sort-arrow text-zinc-600"></span>
+        </th>
+        <th class="p-2 font-normal text-center cursor-pointer hover:text-zinc-100" data-sort-key="status" data-sort-type="number">
+          Status <span class="sort-arrow text-zinc-600"></span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% set slug = ('t-' ~ row.ticker) | replace('.', '-') %}
+      <tr class="border-t border-zinc-800 hover:bg-zinc-900/60 transition-colors"
+          data-ticker="{{ row.ticker | lower }}">
+        <td class="p-2 whitespace-nowrap" data-sort-value="{{ row.ticker }}">
+          <div class="flex items-center gap-2">
+            <a class="font-medium text-zinc-100 hover:text-emerald-400" href="/ticker/{{ row.ticker }}">{{ row.ticker }}</a>
+            {% if show_jump and digest_html %}
+              <a href="#{{ slug }}" class="text-zinc-600 hover:text-zinc-300" title="Jump to section">↓</a>
+            {% endif %}
+          </div>
+        </td>
+        <td class="p-2 text-right whitespace-nowrap text-zinc-300"
+            data-sort-value="{{ row.total_value_num if row.total_value_num is not none else '' }}">
+          {{ row.position or "—" }}
+        </td>
+        <td class="p-2 text-right whitespace-nowrap text-zinc-300"
+            data-sort-value="{{ row.total_value_num if row.total_value_num is not none else '' }}">
+          {{ row.total_value or "—" }}
+        </td>
+        <td class="p-2 text-right whitespace-nowrap"
+            data-sort-value="{{ row.pnl_num if row.pnl_num is not none else '' }}">
+          {% if row.pnl %}
+            <span class="inline-block px-1.5 py-0.5 rounded text-xs {% if row.pnl.startswith('+') %}bg-emerald-950 text-emerald-300{% elif row.pnl.startswith('-') %}bg-rose-950 text-rose-300{% else %}bg-zinc-800 text-zinc-300{% endif %}">
+              {{ row.pnl }} <span class="opacity-70">({{ row.pnl_pct }})</span>
+            </span>
+          {% else %}
+            <span class="text-zinc-600">—</span>
+          {% endif %}
+        </td>
+        <td class="p-2 text-right whitespace-nowrap"
+            data-sort-value="{{ row.move_num if row.move_num is not none else '' }}">
+          {% if row.quote %}
+            <span class="text-zinc-200">{{ row.quote }}</span>
+            {% if row.move_pct %}
+              <span class="ml-1 text-xs {% if row.move_pct.startswith('+') %}text-emerald-400{% elif row.move_pct.startswith('-') %}text-rose-400{% else %}text-zinc-400{% endif %}">
+                {% if row.move_pct.startswith('+') %}▲{% elif row.move_pct.startswith('-') %}▼{% else %}·{% endif %} {{ row.move_pct }}
+              </span>
+            {% endif %}
+          {% else %}
+            <span class="text-zinc-600">—</span>
+          {% endif %}
+        </td>
+        <td class="p-2 whitespace-nowrap text-zinc-300"
+            data-sort-value="{{ row.earnings_date or 'zzzz' }}">
+          {% if row.earnings_date %}
+            <span class="inline-block px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 text-xs">{{ row.earnings_date }}</span>
+          {% else %}
+            <span class="text-zinc-600">—</span>
+          {% endif %}
+        </td>
+        <td class="p-2 text-center whitespace-nowrap text-xs"
+            data-sort-value="{{ (row.material_news or 0) + (row.analyst_actions or 0) }}">
+          <span class="inline-flex items-center gap-2">
+            <span class="{% if row.material_news %}text-zinc-200{% else %}text-zinc-700{% endif %}" title="Material news">📰 {{ row.material_news }}</span>
+            <span class="{% if row.analyst_actions %}text-zinc-200{% else %}text-zinc-700{% endif %}" title="Analyst actions">🏦 {{ row.analyst_actions }}</span>
+          </span>
+        </td>
+        <td class="p-2 text-center whitespace-nowrap text-xs"
+            data-sort-value="{{ row.errors|length }}">
+          {% if row.errors %}
+            <span class="inline-block px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 cursor-help"
+                  title="{{ row.errors|join('; ') }}">
+              ⚠ {{ row.errors|length }}
+            </span>
+            <span class="sr-only">{{ row.errors|join('; ') }}</span>
+          {% else %}
+            <span class="text-emerald-500">✓</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      <tr class="empty-row hidden">
+        <td colspan="8" class="p-4 text-center text-xs text-zinc-500">No tickers match the filter.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endif %}

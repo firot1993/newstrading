@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}settings — newstrading{% endblock %}
+{% block content %}
+<h2 class="text-lg mb-4">Settings</h2>
+{% if saved %}<div class="mb-4 text-emerald-400 text-sm">Saved.</div>{% endif %}
+<form method="post" class="space-y-6 max-w-xl">
+  <fieldset class="space-y-2">
+    <legend class="text-sm uppercase text-zinc-400">API keys</legend>
+    <label class="block">
+      <span class="text-sm">Gemini API key</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" type="password" name="gemini_api_key" value="{{ s.gemini_api_key or '' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Gemini model
+        <span class="text-zinc-500">(must support <code>google_search</code> grounding)</span>
+      </span>
+      {% set current_model = s.gemini_model or 'gemini-2.0-flash' %}
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm"
+             name="gemini_model"
+             list="gemini-model-options"
+             value="{{ current_model }}"
+             placeholder="gemini-2.0-flash" />
+      <datalist id="gemini-model-options">
+        {% for m in gemini_models %}
+        <option value="{{ m }}"></option>
+        {% endfor %}
+      </datalist>
+    </label>
+    <label class="block">
+      <span class="text-sm">Longbridge app key</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" name="longbridge_app_key" value="{{ s.longbridge_app_key or '' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Longbridge app secret</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" type="password" name="longbridge_app_secret" value="{{ s.longbridge_app_secret or '' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Longbridge access token</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" type="password" name="longbridge_access_token" value="{{ s.longbridge_access_token or '' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Longbridge login file <span class="text-zinc-500">(optional Python file exposing <code>config</code>, <code>build_config()</code>, or <code>get_config()</code>; overrides the keys above)</span></span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" name="longbridge_login_file" value="{{ s.longbridge_login_file or '' }}" placeholder="secrets/longbridge_login.py" />
+    </label>
+  </fieldset>
+
+  <fieldset class="space-y-2">
+    <legend class="text-sm uppercase text-zinc-400">Schedule</legend>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="schedule_enabled" value="true" {% if s.schedule_enabled == 'true' %}checked{% endif %} />
+      <span class="text-sm">Enabled</span>
+    </label>
+    <label class="block">
+      <span class="text-sm">Cron expression</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" name="schedule_cron" value="{{ s.schedule_cron or '0 8 * * *' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Timezone</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" name="schedule_tz" value="{{ s.schedule_tz or 'Asia/Hong_Kong' }}" />
+    </label>
+    <label class="block">
+      <span class="text-sm">Max concurrency</span>
+      <input class="w-full bg-zinc-900 border border-zinc-700 px-2 py-1 text-sm" name="max_concurrency" value="{{ s.max_concurrency or '5' }}" />
+    </label>
+  </fieldset>
+
+  <fieldset class="space-y-2">
+    <legend class="text-sm uppercase text-zinc-400">Digest sections</legend>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="section_earnings" value="true" {% if s.section_earnings == 'true' %}checked{% endif %} />
+      <span class="text-sm">Earnings</span>
+    </label>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="section_company" value="true" {% if s.section_company == 'true' %}checked{% endif %} />
+      <span class="text-sm">Material company news</span>
+    </label>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="section_analyst" value="true" {% if s.section_analyst == 'true' %}checked{% endif %} />
+      <span class="text-sm">Analyst actions</span>
+    </label>
+  </fieldset>
+
+  <button type="submit" class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1 text-sm rounded">Save</button>
+</form>
+{% endblock %}

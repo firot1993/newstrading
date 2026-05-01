@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}calendar — newstrading{% endblock %}
+{% block main_class %}max-w-7xl mx-auto{% endblock %}
+{% block content %}
+<h2 class="text-lg font-semibold mb-5">Earnings calendar</h2>
+
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
+{% for m in months %}
+  <div class="border border-zinc-800 rounded overflow-hidden">
+    <div class="px-3 py-2 bg-zinc-900/60 text-sm font-medium text-zinc-200">{{ m.name }}</div>
+    <div class="grid grid-cols-7 text-[10px] uppercase tracking-wider text-zinc-500 bg-zinc-900/30">
+      {% for wd in weekday_names %}
+        <div class="px-2 py-1 text-center {% if loop.index0 >= 5 %}text-zinc-600{% endif %}">{{ wd }}</div>
+      {% endfor %}
+    </div>
+    <div class="grid grid-cols-7">
+      {% for week in m.weeks %}
+        {% for cell in week %}
+          <div class="min-h-[68px] border-t border-l border-zinc-800/80 first:border-l-0 p-1.5 text-xs
+                      {% if not cell.in_month %}bg-zinc-950 text-zinc-700{% else %}bg-zinc-900/20{% endif %}
+                      {% if cell.is_today %}!bg-emerald-950/40 ring-1 ring-emerald-700/60 ring-inset{% endif %}">
+            <div class="flex items-center justify-between">
+              <span class="{% if cell.is_today %}text-emerald-300 font-semibold{% elif not cell.in_month %}text-zinc-700{% else %}text-zinc-500{% endif %}">{{ cell.date.day }}</span>
+              {% if cell.events %}<span class="text-[9px] text-amber-400">{{ cell.events|length }}</span>{% endif %}
+            </div>
+            {% if cell.events %}
+              <div class="mt-1 space-y-0.5">
+                {% for ev in cell.events[:4] %}
+                  <a href="#{{ ev.anchor }}"
+                     class="block truncate px-1 py-0.5 rounded bg-amber-950/60 hover:bg-amber-900/80 text-amber-200 text-[10px] leading-tight"
+                     title="{{ ev.ticker }} — {{ ev.report_date }}{% if ev.eps_estimate is not none %} · EPS est {{ ev.eps_estimate }}{% endif %}{% if ev.pre_commentary %} — {{ ev.pre_commentary }}{% endif %}">
+                    {{ ev.ticker }}
+                  </a>
+                {% endfor %}
+                {% if cell.events|length > 4 %}
+                  <div class="text-[9px] text-zinc-500 px-1">+{{ cell.events|length - 4 }} more</div>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</section>
+
+<section class="mb-8">
+  <h3 class="text-xs uppercase tracking-wider text-zinc-400 mb-3">Upcoming details</h3>
+  {% if upcoming %}
+  <div class="space-y-3">
+  {% for e in upcoming %}
+    {% set lb = e.lb_consensus %}
+    {% set ccy = (lb.currency if lb else None) or '' %}
+    <article id="{{ e.anchor }}" class="border border-zinc-800 rounded scroll-mt-20 bg-zinc-900/20">
+      <header class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/40 flex-wrap">
+        <div class="flex items-center gap-3 flex-wrap">
+          <a class="text-zinc-100 font-medium hover:text-emerald-400" href="/ticker/{{ e.ticker }}">{{ e.ticker }}</a>
+          {% if e.report_date %}
+            <span class="text-zinc-300 text-sm">{{ e.report_date }}</span>
+          {% else %}
+            <span class="text-zinc-500 text-sm italic">date TBD</span>
+          {% endif %}
+          {% if e.days_until == 0 %}
+            <span class="text-xs px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300">today</span>
+          {% elif e.days_until is number %}
+            <span class="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">in {{ e.days_until }}d</span>
+          {% endif %}
+          {% if lb and lb.period %}
+            <span class="text-xs px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300">{{ lb.period }}</span>
+          {% elif e.period %}
+            <span class="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">{{ e.period }}</span>
+          {% endif %}
+        </div>
+        <div class="text-xs text-zinc-500 flex items-center gap-3">
+          {% if e.eps_estimate is not none %}<span>EPS est <span class="text-zinc-200 tabular-nums">{{ e.eps_estimate }}</span></span>{% endif %}
+          {% if e.revenue_estimate is not none %}<span>Rev est <span class="text-zinc-200 tabular-nums">{{ "{:,.0f}".format(e.revenue_estimate) }} {{ ccy }}</span></span>{% endif %}
+        </div>
+      </header>
+
+      {% if e.pre_commentary %}
+        <div class="px-4 py-2 text-sm text-zinc-300 border-b border-zinc-800/60">
+          <span class="text-[10px] uppercase tracking-wider text-zinc-500 mr-2">What to watch</span>
+          {{ e.pre_commentary }}
+        </div>
+      {% endif %}
+
+      {% if lb and lb.metrics %}
+        <div class="px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums">
+        {% for key in ['revenue', 'ebit', 'net_income', 'normalized_net_income', 'eps', 'normalized_eps'] %}
+          {% set m = lb.metrics.get(key) %}
+          {% if m %}
+            <div class="border border-zinc-800/60 rounded p-2 bg-zinc-950/40" title="{{ m.description or '' }}">
+              <div class="text-[10px] uppercase tracking-wider text-zinc-500 truncate">{{ m.name or key }}</div>
+              {% if m.estimate is not none %}
+                {% if key in ['eps', 'normalized_eps'] %}
+                  <div class="text-sm text-zinc-100">{{ "%.4f"|format(m.estimate) }}</div>
+                {% else %}
+                  {% set abs_v = m.estimate|abs %}
+                  {% if abs_v >= 1e12 %}{% set v = "%.2fT"|format(m.estimate / 1e12) %}
+                  {% elif abs_v >= 1e9 %}{% set v = "%.2fB"|format(m.estimate / 1e9) %}
+                  {% elif abs_v >= 1e6 %}{% set v = "%.2fM"|format(m.estimate / 1e6) %}
+                  {% elif abs_v >= 1e3 %}{% set v = "%.2fK"|format(m.estimate / 1e3) %}
+                  {% else %}{% set v = "%.2f"|format(m.estimate) %}{% endif %}
+                  <div class="text-sm text-zinc-100">{{ v }} <span class="text-zinc-500 text-xs">{{ ccy }}</span></div>
+                {% endif %}
+              {% else %}
+                <div class="text-sm text-zinc-600">—</div>
+              {% endif %}
+              {% set yoy = m.get('yoy_growth_pct') %}
+              {% if yoy is not none %}
+                <div class="mt-1">
+                  <span class="inline-block px-1 py-0.5 rounded text-[10px] {% if yoy > 0 %}bg-emerald-950 text-emerald-300{% elif yoy < 0 %}bg-rose-950 text-rose-300{% else %}bg-zinc-800 text-zinc-400{% endif %}"
+                        title="vs same quarter prior year ({{ m.get('yoy_basis') }})">
+                    YoY {{ "%+.1f"|format(yoy) }}%
+                  </span>
+                </div>
+              {% endif %}
+              {% if m.actual is not none %}
+                <div class="text-[10px] text-zinc-500 mt-0.5">actual {{ m.actual }}</div>
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if lb and lb.forward %}
+        <div class="px-4 pb-3">
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Forward consensus</div>
+          <table class="w-full text-xs tabular-nums">
+            <thead class="text-zinc-500">
+              <tr class="text-left">
+                <th class="font-normal py-1">Period</th>
+                <th class="font-normal py-1 text-right">EPS est</th>
+                <th class="font-normal py-1 text-right">EPS YoY</th>
+                <th class="font-normal py-1 text-right">Revenue est</th>
+                <th class="font-normal py-1 text-right">Rev YoY</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for f in lb.forward %}
+                <tr class="border-t border-zinc-800/40">
+                  <td class="py-1 text-zinc-300">{{ f.period }}</td>
+                  <td class="py-1 text-right text-zinc-200">{{ "%.4f"|format(f.eps_estimate) if f.eps_estimate is not none else "—" }}</td>
+                  <td class="py-1 text-right">
+                    {% set ey = f.get('eps_yoy_pct') %}
+                    {% if ey is not none %}
+                      <span class="{% if ey > 0 %}text-emerald-400{% elif ey < 0 %}text-rose-400{% else %}text-zinc-400{% endif %}">{{ "%+.1f"|format(ey) }}%</span>
+                    {% else %}<span class="text-zinc-600">—</span>{% endif %}
+                  </td>
+                  <td class="py-1 text-right text-zinc-200">
+                    {% if f.revenue_estimate is not none %}
+                      {% set abs_v = f.revenue_estimate|abs %}
+                      {% if abs_v >= 1e9 %}{{ "%.2fB"|format(f.revenue_estimate / 1e9) }}
+                      {% elif abs_v >= 1e6 %}{{ "%.2fM"|format(f.revenue_estimate / 1e6) }}
+                      {% else %}{{ "{:,.0f}".format(f.revenue_estimate) }}{% endif %}
+                      <span class="text-zinc-500">{{ ccy }}</span>
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="py-1 text-right">
+                    {% set ry = f.get('revenue_yoy_pct') %}
+                    {% if ry is not none %}
+                      <span class="{% if ry > 0 %}text-emerald-400{% elif ry < 0 %}text-rose-400{% else %}text-zinc-400{% endif %}">{{ "%+.1f"|format(ry) }}%</span>
+                    {% else %}<span class="text-zinc-600">—</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </article>
+  {% endfor %}
+  </div>
+  {% else %}<div class="text-zinc-500 text-sm">No upcoming earnings recorded yet.</div>{% endif %}
+</section>
+
+<section>
+  <h3 class="text-xs uppercase tracking-wider text-zinc-400 mb-2">Recent results</h3>
+  {% if recent %}
+  <div class="overflow-x-auto border border-zinc-800 rounded">
+    <table class="w-full text-sm tabular-nums">
+      <thead class="bg-zinc-900/60 text-zinc-400">
+        <tr class="text-left text-[11px] uppercase tracking-wider">
+          <th class="p-2 font-normal">Ticker</th>
+          <th class="p-2 font-normal">Report date</th>
+          <th class="p-2 font-normal text-right">EPS est → actual</th>
+          <th class="p-2 font-normal text-right">Surprise</th>
+          <th class="p-2 font-normal">Post-mortem</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in recent %}
+        <tr class="border-t border-zinc-800 hover:bg-zinc-900/40">
+          <td class="p-2"><a class="text-zinc-100 hover:text-emerald-400" href="/ticker/{{ e.ticker }}">{{ e.ticker }}</a></td>
+          <td class="p-2 text-zinc-300">{{ e.report_date }}</td>
+          <td class="p-2 text-right text-zinc-300">
+            {{ e.eps_estimate if e.eps_estimate is not none else "—" }} → <strong class="text-zinc-100">{{ e.eps_actual if e.eps_actual is not none else "—" }}</strong>
+          </td>
+          <td class="p-2 text-right">
+            {% if e.surprise_pct is not none %}
+              <span class="inline-block px-1.5 py-0.5 rounded text-xs {% if e.surprise_pct > 0 %}bg-emerald-950 text-emerald-300{% elif e.surprise_pct < 0 %}bg-rose-950 text-rose-300{% else %}bg-zinc-800 text-zinc-300{% endif %}">
+                {{ "%+.1f"|format(e.surprise_pct) }}%
+              </span>
+            {% else %}<span class="text-zinc-600">—</span>{% endif %}
+          </td>
+          <td class="p-2 text-zinc-400 text-xs">{{ e.post_commentary or "" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="text-zinc-500 text-sm">No recent results recorded yet.</div>{% endif %}
+</section>
+{% endblock %}

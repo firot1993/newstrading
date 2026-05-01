@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{% block title %}newstrading{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator,
+    .htmx-request.htmx-indicator { display: inline; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100">
+<header class="border-b border-zinc-800 p-4 flex items-center gap-6">
+  <h1 class="font-bold">newstrading</h1>
+  <nav class="flex gap-4 text-sm text-zinc-400">
+    <a href="/" class="hover:text-zinc-100">today</a>
+    <a href="/calendar" class="hover:text-zinc-100">calendar</a>
+    <a href="/digests" class="hover:text-zinc-100">digests</a>
+    <a href="/settings" class="hover:text-zinc-100">settings</a>
+  </nav>
+</header>
+<main class="p-6 {% block main_class %}max-w-5xl mx-auto{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

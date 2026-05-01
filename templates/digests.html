@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}digests — newstrading{% endblock %}
+{% block main_class %}max-w-6xl mx-auto{% endblock %}
+{% block content %}
+<h2 class="text-lg font-semibold mb-4">Digests &amp; runs</h2>
+{% if runs %}
+<div class="space-y-2">
+{% for run in runs %}
+{% set items = items_by_run.get(run.id, []) %}
+<details class="border border-zinc-800 rounded {% if run.fail_count %}border-l-2 border-l-rose-700{% elif run.digest_path %}border-l-2 border-l-emerald-700{% else %}border-l-2 border-l-zinc-700{% endif %}">
+  <summary class="cursor-pointer px-3 py-2 bg-zinc-900/60 hover:bg-zinc-900 flex items-center gap-3 text-sm flex-wrap">
+    {% if run.digest_path %}
+      <a class="text-zinc-100 hover:text-emerald-400 font-medium" href="/digests/{{ run.digest_date }}">{{ run.digest_date }}</a>
+    {% else %}
+      <span class="text-zinc-300 font-medium">{{ run.digest_date }}</span>
+    {% endif %}
+    <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">{{ run.trigger }}</span>
+    <span class="text-emerald-400 text-xs">{{ run.ok_count }} ok</span>
+    {% if run.fail_count %}<span class="text-rose-400 text-xs">{{ run.fail_count }} fail</span>{% endif %}
+    {% if not run.digest_path %}<span class="text-amber-400 text-xs">no digest</span>{% endif %}
+    <span class="text-zinc-500 text-xs ml-auto">{{ run.started_at }} → {{ run.finished_at or 'running…' }}</span>
+  </summary>
+  {% if items %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs tabular-nums">
+      <thead class="bg-zinc-900/40 text-zinc-500">
+        <tr class="text-left text-[10px] uppercase tracking-wider">
+          <th class="px-3 py-1.5 font-normal">Ticker</th>
+          <th class="px-3 py-1.5 font-normal">Source</th>
+          <th class="px-3 py-1.5 font-normal">Status</th>
+          <th class="px-3 py-1.5 font-normal">Error</th>
+          <th class="px-3 py-1.5 font-normal text-right">ms</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr class="border-t border-zinc-800/60">
+          <td class="px-3 py-1 text-zinc-200">{{ it.ticker }}</td>
+          <td class="px-3 py-1 text-zinc-400">{{ it.source }}</td>
+          <td class="px-3 py-1 {{ 'text-emerald-400' if it.status == 'ok' else 'text-rose-400' }}">{{ it.status }}</td>
+          <td class="px-3 py-1 text-zinc-400">{{ it.error or '' }}</td>
+          <td class="px-3 py-1 text-right text-zinc-500">{{ it.duration_ms }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="px-3 py-2 text-xs text-zinc-500">No per-source items recorded.</div>
+  {% endif %}
+</details>
+{% endfor %}
+</div>
+{% else %}
+<div class="border border-dashed border-zinc-800 rounded p-8 text-center text-zinc-500 text-sm">No runs yet.</div>
+{% endif %}
+{% endblock %}

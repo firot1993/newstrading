@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ digest_date }} — newstrading{% endblock %}
+{% block main_class %}max-w-7xl mx-auto{% endblock %}
+{% block content %}
+<div class="mb-4 flex items-center justify-between">
+  <a href="/digests" class="text-sm text-zinc-400 hover:text-zinc-100">← all digests</a>
+  <h2 class="text-lg font-semibold">{{ digest_date }}</h2>
+</div>
+{% with rows=digest_rows, table_id="digest-table-all" %}
+  {% include "_digest_table.html" %}
+{% endwith %}
+<article class="prose prose-invert max-w-none mt-6 prose-headings:scroll-mt-20 prose-h2:border-t prose-h2:border-zinc-800 prose-h2:pt-6">
+{{ digest_html|safe }}
+</article>
+{% endblock %}

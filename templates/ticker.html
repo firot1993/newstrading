@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ ticker }} — newstrading{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-4">
+  <h2 class="text-lg">{{ ticker }}</h2>
+  <button hx-post="/ticker/{{ ticker }}/rerun"
+          hx-target="#rerun-status"
+          hx-swap="innerHTML"
+          class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 text-sm rounded">
+    Re-run for this ticker
+  </button>
+</div>
+<div id="rerun-status" class="text-xs text-zinc-500 mb-4"></div>
+
+<section class="mb-8">
+  <h3 class="text-sm uppercase text-zinc-400 mb-2">Earnings history</h3>
+  {% if earnings %}
+  <table class="w-full text-sm border border-zinc-800">
+    <thead class="bg-zinc-900 text-zinc-400">
+      <tr><th class="p-2">Period</th><th class="p-2">Date</th><th class="p-2">EPS est</th><th class="p-2">EPS actual</th><th class="p-2">Surprise %</th></tr>
+    </thead>
+    <tbody>
+    {% for e in earnings %}
+      <tr class="border-t border-zinc-800">
+        <td class="p-2">{{ e.period }}</td>
+        <td class="p-2">{{ e.report_date or "—" }}</td>
+        <td class="p-2">{{ e.eps_estimate if e.eps_estimate is not none else "—" }}</td>
+        <td class="p-2">{{ e.eps_actual if e.eps_actual is not none else "—" }}</td>
+        <td class="p-2">{% if e.surprise_pct is not none %}{{ "%+.1f"|format(e.surprise_pct) }}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="text-zinc-500 text-sm">No earnings recorded.</div>{% endif %}
+</section>
+
+<section>
+  <h3 class="text-sm uppercase text-zinc-400 mb-2">News history</h3>
+  {% if news %}
+  <ul class="space-y-2 text-sm">
+  {% for n in news %}
+    <li class="border-l-2 border-zinc-800 pl-3">
+      <div class="text-zinc-500 text-xs">{{ n.digest_date }} · {{ n.category }}</div>
+      <div>{% if n.url %}<a class="underline" href="{{ n.url }}">{{ n.headline }}</a>{% else %}{{ n.headline }}{% endif %}</div>
+      {% if n.summary %}<div class="text-zinc-400">{{ n.summary }}</div>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}<div class="text-zinc-500 text-sm">No news recorded.</div>{% endif %}
+</section>
+{% endblock %}
